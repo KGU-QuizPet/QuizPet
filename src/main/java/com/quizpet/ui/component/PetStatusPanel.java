@@ -38,7 +38,8 @@ public final class PetStatusPanel extends JPanel {
     WRONG_NOTE(PetMood.FOCUS, "틀린 문제도 다시 도전해요!", "천천히 복습하면 괜찮아요.", "함께 하나씩 익혀 봐요!"),
     CATEGORY(PetMood.IDLE, "어떤 분야부터 배워 볼까요?", "새로운 지식이 기다리고 있어요.", "마음에 드는 분야를 골라 주세요."),
     LEARNING(PetMood.FOCUS, "카드를 읽으며 함께 익혀 봐요.", "하나씩 차근차근 살펴봐요.", "이 내용을 퀴즈에서 만나 볼까요?"),
-    QUIZ(PetMood.FOCUS, "두근두근, 문제를 풀어 봐요!", "답을 고른 뒤 제출해 주세요.", "끝까지 집중해 볼까요?");
+    QUIZ(PetMood.FOCUS, "두근두근, 문제를 풀어 봐요!", "답을 고른 뒤 제출해 주세요.", "끝까지 집중해 볼까요?"),
+    QUIZ_RESULT(PetMood.HAPPY, "퀴즈를 마쳤어요. 수고했어요!", "함께 배운 내용을 돌아봐요.", "다음 도전도 함께해요!");
 
     private final PetMood mood;
     private final String[] messages;

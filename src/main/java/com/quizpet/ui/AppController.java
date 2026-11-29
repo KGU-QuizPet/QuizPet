@@ -136,7 +136,7 @@ public final class AppController {
       if (!ScreenManager.BOSS_BATTLE.equals(name)) bossBattle.stopBattle();
       topBar.setVisible(!ScreenManager.START.equals(name) && !ScreenManager.PET_CREATE.equals(name));
       if (ScreenManager.CATEGORY.equals(name) || ScreenManager.LEARNING.equals(name)
-          || ScreenManager.QUIZ.equals(name)) refreshLearningStatus(name);
+          || ScreenManager.QUIZ.equals(name) || ScreenManager.QUIZ_RESULT.equals(name)) refreshLearningStatus(name);
       else learningStatus.setVisible(false);
       selectCurrentTab();
     });
@@ -163,8 +163,13 @@ public final class AppController {
           learningStatus.hideSummary();
         }
       }
-      learningStatus.showSituation(ScreenManager.CATEGORY.equals(screen) ? PetStatusPanel.Situation.CATEGORY
-          : ScreenManager.LEARNING.equals(screen) ? PetStatusPanel.Situation.LEARNING : PetStatusPanel.Situation.QUIZ);
+      learningStatus.showSituation(switch (screen) {
+        case ScreenManager.CATEGORY -> PetStatusPanel.Situation.CATEGORY;
+        case ScreenManager.LEARNING -> PetStatusPanel.Situation.LEARNING;
+        case ScreenManager.QUIZ_RESULT -> pet.getLevel() > levelBefore
+            ? PetStatusPanel.Situation.LEVEL_UP : PetStatusPanel.Situation.QUIZ_RESULT;
+        default -> PetStatusPanel.Situation.QUIZ;
+      });
       learningStatus.setVisible(true);
     } catch (IOException | RuntimeException unavailable) {
       learningStatus.setVisible(false);

@@ -102,6 +102,13 @@ public final class Fe2IntegrationTest {
         if (normal.isFinished()) { app.nextQuestion(); break; }
         app.nextQuestion();
       }
+      assert status.isVisible() : "일반 퀴즈 결과에서도 사이드바가 보여야 합니다.";
+      assert status.getStage().getMood() == PetMood.HAPPY;
+      Pet afterNormal = new PetRepository(save.resolve("pet.txt")).findByUserId(first.getUserId()).orElseThrow();
+      assert status.getExpText().equals("EXP " + afterNormal.getXpInLevel() + " / " + Pet.XP_PER_LEVEL);
+      assert status.getStatText("INT").equals(String.valueOf(afterNormal.getStats().getIntelligence()));
+      assert LearningDesignTest.find(status, javax.swing.JLabel.class).stream()
+          .anyMatch(label -> "누적 정답률".equals(label.getText()));
 
       QuestionRepository questions = new QuestionRepository();
       List<Question> selected = new ArrayList<>();
@@ -136,12 +143,15 @@ public final class Fe2IntegrationTest {
         app.nextQuestion();
       }
       assert rendered.size() == 3 && review.getAnsweredCount() == 9;
-      app.showCategories();
+      assert status.isVisible() : "복습 퀴즈 결과에서도 사이드바가 보여야 합니다.";
+      assert status.getStage().getMood() == PetMood.LEVEL_UP;
       Pet pet = new PetRepository(save.resolve("pet.txt")).findByUserId(first.getUserId()).orElseThrow();
       assert status.getLevelText().equals("Lv." + pet.getLevel());
       assert status.getExpText().equals("EXP " + pet.getXpInLevel() + " / " + Pet.XP_PER_LEVEL);
       assert status.getStatText("INT").equals(String.valueOf(pet.getStats().getIntelligence()));
       assert status.getStatText("FOC").equals(String.valueOf(pet.getStats().getFocus()));
+      capture(window, args, "UI-quiz-result-sidebar.png");
+      app.showCategories();
       assert category(categories, "역사").getProgressText().equals("정답률 50.0%");
       assert category(categories, "스포츠").getProgressText().equals("NEW");
       for (int[] size : new int[][] {{1280,800},{1600,900},{1024,768},{800,650}}) {
