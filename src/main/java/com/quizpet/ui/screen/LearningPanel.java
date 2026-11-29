@@ -243,6 +243,7 @@ public class LearningPanel extends JPanel {
   private static void configureTextArea(JTextArea area) {
     area.setFont(UiStyle.BODY_FONT);
     area.setEditable(false);
+    area.setFocusable(false);
     area.setLineWrap(true);
     area.setWrapStyleWord(true);
     area.setOpaque(false);
