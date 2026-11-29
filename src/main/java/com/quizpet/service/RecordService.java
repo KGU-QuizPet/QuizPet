@@ -54,7 +54,15 @@ public class RecordService {
     if (limit <= 0) {
       throw new IllegalArgumentException("limit은 양수여야 합니다.");
     }
-    List<LearningRecord> records = new ArrayList<>(getRecords(userId));
+    return sortRecentRecords(getRecords(userId), limit);
+  }
+
+  /** 이미 조회한 사용자별 기록에서 최근 항목을 고릅니다. 입력의 저장 순서는 바꾸지 않습니다. */
+  public static List<LearningRecord> sortRecentRecords(List<LearningRecord> saved, int limit) {
+    if (limit <= 0) {
+      throw new IllegalArgumentException("limit은 양수여야 합니다.");
+    }
+    List<LearningRecord> records = new ArrayList<>(saved);
     // 먼저 저장 순서를 뒤집고 안정 정렬하여 동시각에는 나중에 저장된 기록을 우선합니다.
     Collections.reverse(records);
     return records.stream()

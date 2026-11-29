@@ -321,14 +321,15 @@ public final class AppController {
   }
 
   private void displayHome(Pet pet) throws IOException {
+    List<LearningRecord> all = records.getRecords(pet.getUserId());
     home.setGreeting(currentUser == null ? null : currentUser.getNickname());
     topBar.setUser(currentUser == null ? null : currentUser.getNickname(), pet.getSpriteKey());
-    StatisticsService.Statistics overall = statistics.getOverallStatistics(pet.getUserId());
+    StatisticsService.Statistics overall = statistics.summarize(all);
     home.showSummary(overall.getAccuracy(), overall.getTotalAttempts());
     home.showPet(pet.getName(), pet.getSpriteKey(), pet.getLevel(), pet.getXpInLevel(),
         pet.getStats().getStrength(), pet.getStats().getIntelligence(),
         pet.getStats().getFocus(), pet.getStats().getWisdom());
-    showHomeRecords(pet.getUserId());
+    showHomeRecords(all);
     if (pendingGrowth != null && pendingGrowth.userId().equals(pet.getUserId())) {
       home.showGrowth(pendingGrowth.statsBefore(), pendingGrowth.gainedXp(), pendingGrowth.leveledUp());
     }
@@ -336,21 +337,20 @@ public final class AppController {
     screens.show(ScreenManager.HOME);
   }
 
-  private void showHomeRecords(String userId) throws IOException {
-    List<LearningRecord> all = records.getRecords(userId);
+  private void showHomeRecords(List<LearningRecord> all) {
     boolean unresolved = all.stream()
         .anyMatch(record -> recordQuestions.findById(record.getQuestionId()).isEmpty());
     for (Category category : Category.values()) {
       if (unresolved) {
         home.showCategoryProgressUnavailable(category);
       } else {
-        StatisticsService.Statistics stats = statistics.getCategoryStatistics(userId, category.getCategoryId());
+        StatisticsService.Statistics stats = statistics.summarizeCategory(category, all);
         home.showCategoryProgress(category, stats.getTotalAttempts(), stats.getAccuracy());
       }
     }
 
     List<HomePanel.RecentItem> recent = new ArrayList<>();
-    for (LearningRecord record : records.getRecentRecords(userId, HomePanel.RECENT_MAX)) {
+    for (LearningRecord record : RecordService.sortRecentRecords(all, HomePanel.RECENT_MAX)) {
       Question question = recordQuestions.findById(record.getQuestionId()).orElse(null);
       recent.add(new HomePanel.RecentItem(question == null ? null : question.getCategory(),
           question == null ? "문제 정보 없음" : question.getPrompt(),
@@ -360,7 +360,7 @@ public final class AppController {
 
     Map<Category, Integer> wrongCounts = new EnumMap<>(Category.class);
     int unclassified = 0;
-    for (var wrong : wrongAnswers.getWrongAnswers(userId, null,
+    for (var wrong : wrongAnswers.summarize(all, null,
         WrongAnswerService.ListPolicy.NEEDS_REVIEW_ONLY)) {
       if (wrong.category().isPresent()) {
         wrongCounts.merge(wrong.category().get(), 1, Integer::sum);
@@ -593,8 +593,9 @@ public final class AppController {
     screens.show(ScreenManager.HISTORY);
     try {
       ready();
-      showRecordPet();
-      boolean unresolved = records.getRecords(currentUser.getUserId()).stream()
+      List<LearningRecord> all = records.getRecords(currentUser.getUserId());
+      showRecordPet(all);
+      boolean unresolved = all.stream()
           .anyMatch(record -> recordQuestions.findById(record.getQuestionId()).isEmpty());
       // 분야 집계 불가 시에도 계산 가능한 전체 통계와 기록은 유지.
       if (unresolved)
@@ -602,10 +603,10 @@ public final class AppController {
       List<HistoryView.CategoryRate> rates = new ArrayList<>();
       for (Category category : unresolved ? List.<Category>of() : learning.getCategories()) {
         rates.add(HistoryView.CategoryRate.of(category,
-            statistics.getCategoryStatistics(currentUser.getUserId(), category.getCategoryId())));
+            statistics.summarizeCategory(category, all)));
       }
       List<HistoryView.RecordRow> rows = new ArrayList<>();
-      for (LearningRecord record : records.getRecentRecords(currentUser.getUserId(), Integer.MAX_VALUE)) {
+      for (LearningRecord record : RecordService.sortRecentRecords(all, Integer.MAX_VALUE)) {
         Question question = recordQuestions.findById(record.getQuestionId()).orElse(null);
         if (categoryId == null || (question != null && question.getCategoryId().equals(categoryId))) {
           rows.add(question == null
@@ -617,12 +618,12 @@ public final class AppController {
             break;
         }
       }
-      var selected = categoryId == null ? statistics.getOverallStatistics(currentUser.getUserId())
-          : statistics.getCategoryStatistics(currentUser.getUserId(), categoryId);
+      var selected = categoryId == null ? statistics.summarize(all)
+          : statistics.summarizeCategory(Category.valueOf(categoryId), all);
       Integer wrongCount = null;
       try {
-        wrongCount = wrongAnswers.getWrongAnswers(currentUser.getUserId()).size();
-      } catch (IOException | RuntimeException unavailable) {
+        wrongCount = wrongAnswers.summarize(all, null, WrongAnswerService.ListPolicy.ALL_EVER_WRONG).size();
+      } catch (RuntimeException unavailable) {
         // Keep valid statistics and records visible even when this independent query fails.
       }
       history.showHistory(HistoryView.of(selected, rates, rows), wrongCount);
@@ -642,7 +643,7 @@ public final class AppController {
     screens.show(ScreenManager.HISTORY);
     try {
       ready();
-      showRecordPet();
+      showRecordPet(records.getRecords(currentUser.getUserId()));
       Category selectedCategory = categoryId == null || categoryId.equals("UNCLASSIFIED")
           ? null
           : Category.valueOf(categoryId);
@@ -672,10 +673,10 @@ public final class AppController {
     }
   }
 
-  private void showRecordPet() {
+  private void showRecordPet(List<LearningRecord> all) {
     try {
       Pet pet = currentPet();
-      var overall = statistics.getOverallStatistics(currentUser.getUserId());
+      var overall = statistics.summarize(all);
       recordStatus.showPet(pet.getName(), pet.getSpriteKey(), pet.getLevel(), pet.getXpInLevel(),
           Pet.XP_PER_LEVEL, pet.getStats().getStrength(), pet.getStats().getIntelligence(),
           pet.getStats().getFocus(), pet.getStats().getWisdom());

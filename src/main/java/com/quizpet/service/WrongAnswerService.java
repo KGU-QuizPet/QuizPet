@@ -61,8 +61,14 @@ public final class WrongAnswerService {
   /** category=null은 전체입니다. NEEDS_REVIEW_ONLY는 완료만 숨기며 판정 불가는 안전하게 유지합니다. */
   public List<WrongAnswer> getWrongAnswers(String userId, Category category, ListPolicy policy) throws IOException {
     Objects.requireNonNull(policy);
+    return summarize(records.getRecords(userId), category, policy);
+  }
+
+  /** 이미 조회한 사용자별 기록으로 오답을 집계합니다. 파일을 다시 읽지 않습니다. */
+  public List<WrongAnswer> summarize(List<LearningRecord> saved, Category category, ListPolicy policy) {
+    Objects.requireNonNull(policy);
     Map<String, List<LearningRecord>> grouped = new TreeMap<>();
-    for (LearningRecord record : records.getRecords(userId)) {
+    for (LearningRecord record : saved) {
       grouped.computeIfAbsent(record.getQuestionId(), id -> new ArrayList<>()).add(record);
     }
     List<WrongAnswer> result = new ArrayList<>();
