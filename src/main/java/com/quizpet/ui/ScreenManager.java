@@ -9,6 +9,7 @@ import javax.swing.JPanel;
 
 public class ScreenManager {
   public static final String START = "START";
+  public static final String LOADING = "LOADING";
   public static final String PET_CREATE = "PET_CREATE";
   public static final String HOME = "HOME";
   public static final String CATEGORY = "CATEGORY";

@@ -52,7 +52,7 @@ public class WrongNoteUiIntegrationTest {
   JCheckBox needed=find(app.getView(),JCheckBox.class).get(0);needed.doClick();assert table(app.getView()).getRowCount()==5;
   select(app.getView(),"상식");assert table(app.getView()).getRowCount()==1;
   select(app.getView(),"미분류");assert table(app.getView()).getRowCount()==1&&cells(table(app.getView())).contains("UNKNOWN");
-  click(app.getView(),"이전");assert find(app.getView(),JButton.class).stream().anyMatch(x->x.getText().equals("오답노트"));
+  click(app.getView(),"이전");UiTestSupport.awaitQuery(app);assert find(app.getView(),JButton.class).stream().anyMatch(x->x.getText().equals("오답노트"));
   app.showWrongNote("LANGUAGE",true);
   assert text(app.getView()).contains("해당 조건의 오답 기록이 없습니다.");
   app.showWrongNote(null,false);assert table(app.getView()).getRowCount()==6;

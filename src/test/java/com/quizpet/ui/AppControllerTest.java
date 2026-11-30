@@ -51,6 +51,7 @@ public class AppControllerTest {
     assert ((Profile) list.getModel().getElementAt(0)).getUser().getUserId().equals(created.getUserId());
     list.setSelectedIndex(0);
     list.getActionMap().get(StartPanel.ENTER_ACTION).actionPerformed(null);
+    UiTestSupport.awaitQuery(app);
     assert visible(app, PetCreatePanel.class);
   }
 

@@ -7,8 +7,16 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JTextArea;
+import javax.swing.SwingWorker;
 import main.java.com.quizpet.model.Category;
 import main.java.com.quizpet.model.LearningContent;
 import main.java.com.quizpet.model.LearningRecord;
@@ -57,6 +65,12 @@ public final class AppController {
   private final BossBattlePanel bossBattle = new BossBattlePanel();
   private final TopBar topBar = new TopBar();
   private final JPanel window = new JPanel(new BorderLayout());
+  private final JTextArea queryMessage = new JTextArea();
+  private final JButton queryRetry = UiStyle.button("다시 불러오기");
+  private SwingWorker<?, ?> screenQuery;
+  private long queryVersion;
+  private String queryTarget;
+  private Runnable retryQuery = () -> { };
   private User currentUser;
   private Category currentCategory;
   private QuizSession session;
@@ -122,9 +136,9 @@ public final class AppController {
       run(() -> {
         if (!confirmLeaveQuiz()) return;
         switch (tab) {
-          case TopBar.TAB_HOME -> showHome();
+          case TopBar.TAB_HOME -> requestHome();
           case TopBar.TAB_LEARN -> showCategories();
-          case TopBar.TAB_HISTORY -> showHistory(null);
+          case TopBar.TAB_HISTORY -> requestHistory(null);
           case TopBar.TAB_WRONG_NOTE -> showWrongNote(null, false);
           case TopBar.TAB_BATTLE -> showBossBattle();
           default -> { }
@@ -133,8 +147,14 @@ public final class AppController {
       selectCurrentTab();
     });
     screens.setOnShow(name -> {
+      queryVersion++;
+      if (screenQuery != null) {
+        screenQuery.cancel(true);
+        screenQuery = null;
+      }
       if (!ScreenManager.BOSS_BATTLE.equals(name)) bossBattle.stopBattle();
-      topBar.setVisible(!ScreenManager.START.equals(name) && !ScreenManager.PET_CREATE.equals(name));
+      String target = ScreenManager.LOADING.equals(name) ? queryTarget : name;
+      topBar.setVisible(!ScreenManager.START.equals(target) && !ScreenManager.PET_CREATE.equals(target));
       if (ScreenManager.CATEGORY.equals(name) || ScreenManager.LEARNING.equals(name)
           || ScreenManager.QUIZ.equals(name) || ScreenManager.QUIZ_RESULT.equals(name)) refreshLearningStatus(name);
       else learningStatus.setVisible(false);
@@ -180,11 +200,12 @@ public final class AppController {
 
   private void selectCurrentTab() {
     String screen = screens.getCurrent();
+    if (ScreenManager.LOADING.equals(screen)) screen = queryTarget;
     boolean reviewing = session != null && session.isReview()
         && (ScreenManager.QUIZ.equals(screen) || ScreenManager.ANSWER_FEEDBACK.equals(screen)
             || ScreenManager.QUIZ_RESULT.equals(screen) || feedbackCard);
     topBar.select((ScreenManager.HISTORY.equals(screen) && viewingWrongNote) || reviewing
-        ? TopBar.TAB_WRONG_NOTE : tabOf(screens.getCurrent()));
+        ? TopBar.TAB_WRONG_NOTE : tabOf(screen));
   }
 
   static String tabOf(String screen) {
@@ -213,6 +234,25 @@ public final class AppController {
   }
 
   private void registerScreens() {
+    JPanel loading = new JPanel(new BorderLayout(0, 20));
+    loading.setBackground(UiStyle.BACKGROUND);
+    loading.setBorder(BorderFactory.createEmptyBorder(30, 25, 30, 25));
+    queryMessage.setEditable(false);
+    queryMessage.setFocusable(false);
+    queryMessage.setLineWrap(true);
+    queryMessage.setWrapStyleWord(true);
+    queryMessage.setOpaque(false);
+    queryMessage.setFont(UiStyle.BODY_FONT);
+    loading.add(queryMessage, BorderLayout.CENTER);
+    JPanel actions = new JPanel();
+    actions.setOpaque(false);
+    queryRetry.addActionListener(event -> retryQuery.run());
+    actions.add(queryRetry);
+    JButton back = UiStyle.button("사용자 선택으로");
+    back.addActionListener(event -> run(this::showStart));
+    actions.add(back);
+    loading.add(actions, BorderLayout.SOUTH);
+    screens.addScreen(ScreenManager.LOADING, loading);
     screens.addScreen(ScreenManager.START, start);
     screens.addScreen(ScreenManager.PET_CREATE, petCreate);
     screens.addScreen(ScreenManager.HOME, home);
@@ -229,15 +269,23 @@ public final class AppController {
   }
 
   private void connectActions() {
-    start.setOnSelect(id -> run(() -> selectUser(id)));
-    start.setOnCreate(nickname -> run(() -> createUser(nickname)));
+    start.setOnSelect(id -> run(() -> requestSelectUser(id)));
+    start.setOnCreate(nickname -> run(() -> {
+      ready();
+      requestSelectUser(users.createUser(nickname).getUserId());
+    }));
     petCreate.setOnBack(() -> run(this::showStart));
-    petCreate.setOnCreate((name, appearance) -> run(() -> createPet(name, appearance)));
+    petCreate.setOnCreate((name, appearance) -> run(() -> {
+      requireUser();
+      ready();
+      Pet pet = pets.createPet(currentUser.getUserId(), name, appearance);
+      loadScreen(ScreenManager.HOME, () -> loadHome(pet), this::displayHome);
+    }));
     home.setOnLearn(() -> run(this::showCategories));
-    home.setOnHistory(() -> run(() -> showHistory(null)));
+    home.setOnHistory(() -> run(() -> requestHistory(null)));
     home.setOnCategory(id -> run(() -> selectCategory(id)));
     home.setOnWrongNote(() -> run(() -> showWrongNote(null, true)));
-    bossBattle.setOnExit(() -> run(this::showHome));
+    bossBattle.setOnExit(() -> run(this::requestHome));
     categories.setOnSelect(id -> run(() -> selectCategory(id)));
     cards.setOnQuiz(() -> run(this::startQuiz));
     cards.setOnBack(this::backFromLearning);
@@ -245,13 +293,13 @@ public final class AppController {
     quiz.setOnEnd(() -> run(this::endQuiz));
     feedback.setOnNext(() -> run(this::nextQuestion));
     feedback.setOnViewCard(() -> run(this::showFeedbackCard));
-    result.setOnGoMain(() -> run(this::showHome));
+    result.setOnGoMain(() -> run(this::requestHome));
     result.setOnGoHistory(() -> run(() -> {
       if (session != null && session.isReview()) showWrongNote(reviewCategoryId, reviewNeedsReviewOnly);
-      else showHistory(null);
+      else requestHistory(null);
     }));
-    history.setOnGoMain(() -> run(this::showHome));
-    history.setOnCategoryChanged(id -> run(() -> showHistory(id)));
+    history.setOnGoMain(() -> run(this::requestHome));
+    history.setOnCategoryChanged(id -> run(() -> requestHistory(id)));
     history.setWrongNoteEnabled(true);
     history.setReviewEnabled(true);
     history.setOnReview(ids -> run(() -> startReview(new ReviewPreparationService.ReviewRequest(wrongNoteUserId, ids))));
@@ -259,7 +307,7 @@ public final class AppController {
     history.setOnWrongNoteCategoryChanged(id -> run(() -> showWrongNote(id, history.isNeedsReviewOnly())));
     history.setOnWrongNoteRefresh(
         () -> run(() -> showWrongNote(history.getWrongCategoryId(), history.isNeedsReviewOnly())));
-    history.setOnWrongNoteBack(() -> run(() -> showHistory(null)));
+    history.setOnWrongNoteBack(() -> run(() -> requestHistory(null)));
   }
 
   public void showStart() throws IOException {
@@ -285,18 +333,22 @@ public final class AppController {
     ready();
     User selected = users.getUser(userId);
     Pet pet = pets.findPetByUserId(userId).orElse(null);
-    history.clearWrongNote();
-    wrongNoteUserId = null;
-    currentUser = selected;
-    currentCategory = null;
-    session = null;
-    feedbackCard = false;
+    useUser(selected);
     if (pet == null) {
       petCreate.prepare(selected.getNickname());
       screens.show(ScreenManager.PET_CREATE);
     } else {
       displayHome(pet);
     }
+  }
+
+  private void useUser(User selected) {
+    history.clearWrongNote();
+    wrongNoteUserId = null;
+    currentUser = selected;
+    currentCategory = null;
+    session = null;
+    feedbackCard = false;
   }
 
   public Pet createPet(String name, String appearance) throws IOException {
@@ -321,15 +373,24 @@ public final class AppController {
   }
 
   private void displayHome(Pet pet) throws IOException {
-    List<LearningRecord> all = records.getRecords(pet.getUserId());
-    home.setGreeting(currentUser == null ? null : currentUser.getNickname());
-    topBar.setUser(currentUser == null ? null : currentUser.getNickname(), pet.getSpriteKey());
-    StatisticsService.Statistics overall = statistics.summarize(all);
-    home.showSummary(overall.getAccuracy(), overall.getTotalAttempts());
+    displayHome(loadHome(pet));
+  }
+
+  private void displayHome(HomeData data) {
+    Pet pet = data.pet();
+    home.setGreeting(currentUser.getNickname());
+    topBar.setUser(currentUser.getNickname(), pet.getSpriteKey());
+    home.showSummary(data.overall().getAccuracy(), data.overall().getTotalAttempts());
     home.showPet(pet.getName(), pet.getSpriteKey(), pet.getLevel(), pet.getXpInLevel(),
         pet.getStats().getStrength(), pet.getStats().getIntelligence(),
         pet.getStats().getFocus(), pet.getStats().getWisdom());
-    showHomeRecords(all);
+    for (Category category : Category.values()) {
+      var rate = data.rates().get(category);
+      if (rate == null) home.showCategoryProgressUnavailable(category);
+      else home.showCategoryProgress(category, rate.getTotalAttempts(), rate.getAccuracy());
+    }
+    home.showRecent(data.recent());
+    home.showWrongCounts(data.wrongCounts(), data.unclassified());
     if (pendingGrowth != null && pendingGrowth.userId().equals(pet.getUserId())) {
       home.showGrowth(pendingGrowth.statsBefore(), pendingGrowth.gainedXp(), pendingGrowth.leveledUp());
     }
@@ -337,16 +398,14 @@ public final class AppController {
     screens.show(ScreenManager.HOME);
   }
 
-  private void showHomeRecords(List<LearningRecord> all) {
+  private HomeData loadHome(Pet pet) throws IOException {
+    List<LearningRecord> all = records.getRecords(pet.getUserId());
+    StatisticsService.Statistics overall = statistics.summarize(all);
     boolean unresolved = all.stream()
         .anyMatch(record -> recordQuestions.findById(record.getQuestionId()).isEmpty());
-    for (Category category : Category.values()) {
-      if (unresolved) {
-        home.showCategoryProgressUnavailable(category);
-      } else {
-        StatisticsService.Statistics stats = statistics.summarizeCategory(category, all);
-        home.showCategoryProgress(category, stats.getTotalAttempts(), stats.getAccuracy());
-      }
+    Map<Category, StatisticsService.Statistics> rates = new EnumMap<>(Category.class);
+    if (!unresolved) {
+      for (Category category : Category.values()) rates.put(category, statistics.summarizeCategory(category, all));
     }
 
     List<HomePanel.RecentItem> recent = new ArrayList<>();
@@ -356,8 +415,6 @@ public final class AppController {
           question == null ? "문제 정보 없음" : question.getPrompt(),
           record.isCorrect(), record.getEarnedXp()));
     }
-    home.showRecent(recent);
-
     Map<Category, Integer> wrongCounts = new EnumMap<>(Category.class);
     int unclassified = 0;
     for (var wrong : wrongAnswers.summarize(all, null,
@@ -368,8 +425,36 @@ public final class AppController {
         unclassified++;
       }
     }
-    home.showWrongCounts(wrongCounts, unclassified);
+    return new HomeData(pet, overall, rates, List.copyOf(recent), wrongCounts, unclassified);
   }
+
+  private record HomeData(Pet pet, StatisticsService.Statistics overall,
+      Map<Category, StatisticsService.Statistics> rates, List<HomePanel.RecentItem> recent,
+      Map<Category, Integer> wrongCounts, int unclassified) { }
+
+  private void requestHome() throws IOException {
+    requireUser();
+    ready();
+    String userId = currentUser.getUserId();
+    loadScreen(ScreenManager.HOME, () -> loadHome(petFor(userId)), this::displayHome);
+  }
+
+  private void requestSelectUser(String userId) throws IOException {
+    ready();
+    loadScreen(ScreenManager.START, () -> {
+      User selected = users.getUser(userId);
+      Pet pet = pets.findPetByUserId(userId).orElse(null);
+      return new UserData(selected, pet == null ? null : loadHome(pet));
+    }, data -> {
+      useUser(data.user());
+      if (data.home() == null) {
+        petCreate.prepare(data.user().getNickname());
+        screens.show(ScreenManager.PET_CREATE);
+      } else displayHome(data.home());
+    });
+  }
+
+  private record UserData(User user, HomeData home) { }
 
   private static Map<String, Integer> statMap(PetStats stats) {
     return Map.of("STR", stats.getStrength(), "INT", stats.getIntelligence(),
@@ -593,46 +678,75 @@ public final class AppController {
     screens.show(ScreenManager.HISTORY);
     try {
       ready();
-      List<LearningRecord> all = records.getRecords(currentUser.getUserId());
-      showRecordPet(all);
-      boolean unresolved = all.stream()
-          .anyMatch(record -> recordQuestions.findById(record.getQuestionId()).isEmpty());
-      // 분야 집계 불가 시에도 계산 가능한 전체 통계와 기록은 유지.
-      if (unresolved)
-        categoryId = null;
-      List<HistoryView.CategoryRate> rates = new ArrayList<>();
-      for (Category category : unresolved ? List.<Category>of() : learning.getCategories()) {
-        rates.add(HistoryView.CategoryRate.of(category,
-            statistics.summarizeCategory(category, all)));
-      }
-      List<HistoryView.RecordRow> rows = new ArrayList<>();
-      for (LearningRecord record : RecordService.sortRecentRecords(all, Integer.MAX_VALUE)) {
-        Question question = recordQuestions.findById(record.getQuestionId()).orElse(null);
-        if (categoryId == null || (question != null && question.getCategoryId().equals(categoryId))) {
-          rows.add(question == null
-              ? new HistoryView.RecordRow(record.getAnsweredAt(), "분야 확인 불가",
-                  "문제 정보 없음: " + record.getQuestionId(), record.getSelectedAnswer(),
-                  record.isCorrect(), record.getEarnedXp())
-              : HistoryView.RecordRow.of(question, record));
-          if (rows.size() == 20)
-            break;
-        }
-      }
-      var selected = categoryId == null ? statistics.summarize(all)
-          : statistics.summarizeCategory(Category.valueOf(categoryId), all);
-      Integer wrongCount = null;
-      try {
-        wrongCount = wrongAnswers.summarize(all, null, WrongAnswerService.ListPolicy.ALL_EVER_WRONG).size();
-      } catch (RuntimeException unavailable) {
-        // Keep valid statistics and records visible even when this independent query fails.
-      }
-      history.showHistory(HistoryView.of(selected, rates, rows), wrongCount);
+      displayHistory(loadHistory(currentUser.getUserId(), categoryId));
     } catch (IOException | RuntimeException e) {
       recordStatus.setVisible(false);
       history.showHistoryError("기록을 불러오지 못했습니다: " + e.getMessage());
       throw e;
     }
   }
+
+  private HistoryData loadHistory(String userId, String categoryId) throws IOException {
+    List<LearningRecord> all = records.getRecords(userId);
+    boolean unresolved = all.stream()
+        .anyMatch(record -> recordQuestions.findById(record.getQuestionId()).isEmpty());
+    // 분야 집계 불가 시에도 계산 가능한 전체 통계와 기록은 유지.
+    if (unresolved)
+      categoryId = null;
+    List<HistoryView.CategoryRate> rates = new ArrayList<>();
+    for (Category category : unresolved ? List.<Category>of() : learning.getCategories()) {
+      rates.add(HistoryView.CategoryRate.of(category,
+          statistics.summarizeCategory(category, all)));
+    }
+    List<HistoryView.RecordRow> rows = new ArrayList<>();
+    for (LearningRecord record : RecordService.sortRecentRecords(all, Integer.MAX_VALUE)) {
+      Question question = recordQuestions.findById(record.getQuestionId()).orElse(null);
+      if (categoryId == null || (question != null && question.getCategoryId().equals(categoryId))) {
+        rows.add(question == null
+            ? new HistoryView.RecordRow(record.getAnsweredAt(), "분야 확인 불가",
+                "문제 정보 없음: " + record.getQuestionId(), record.getSelectedAnswer(),
+                record.isCorrect(), record.getEarnedXp())
+            : HistoryView.RecordRow.of(question, record));
+        if (rows.size() == 20)
+          break;
+      }
+    }
+    var overall = statistics.summarize(all);
+    var selected = categoryId == null ? overall
+        : statistics.summarizeCategory(Category.valueOf(categoryId), all);
+    Integer wrongCount = null;
+    try {
+      wrongCount = wrongAnswers.summarize(all, null, WrongAnswerService.ListPolicy.ALL_EVER_WRONG).size();
+    } catch (RuntimeException unavailable) {
+      // Keep valid statistics and records visible even when this independent query fails.
+    }
+    Pet pet = null;
+    try {
+      pet = petFor(userId);
+    } catch (IOException | RuntimeException unavailable) {
+      System.getLogger(AppController.class.getName()).log(System.Logger.Level.WARNING,
+          "캐릭터 사이드바를 불러오지 못했습니다: " + unavailable.getMessage());
+    }
+    return new HistoryData(pet, overall, HistoryView.of(selected, rates, rows), wrongCount);
+  }
+
+  private void displayHistory(HistoryData data) {
+    viewingWrongNote = false;
+    displayRecordPet(data.pet(), data.overall());
+    history.showHistory(data.view(), data.wrongCount());
+    screens.show(ScreenManager.HISTORY);
+  }
+
+  private void requestHistory(String categoryId) throws IOException {
+    requireUser();
+    ready();
+    String userId = currentUser.getUserId();
+    viewingWrongNote = false;
+    loadScreen(ScreenManager.HISTORY, () -> loadHistory(userId, categoryId), this::displayHistory);
+  }
+
+  private record HistoryData(Pet pet, StatisticsService.Statistics overall,
+      HistoryView view, Integer wrongCount) { }
 
   public void showWrongNote(String categoryId, boolean needsReviewOnly) throws IOException {
     requireUser();
@@ -677,18 +791,23 @@ public final class AppController {
     try {
       Pet pet = currentPet();
       var overall = statistics.summarize(all);
-      recordStatus.showPet(pet.getName(), pet.getSpriteKey(), pet.getLevel(), pet.getXpInLevel(),
-          Pet.XP_PER_LEVEL, pet.getStats().getStrength(), pet.getStats().getIntelligence(),
-          pet.getStats().getFocus(), pet.getStats().getWisdom());
-      recordStatus.showSummary(overall.getAccuracy(), overall.getTotalAttempts());
-      recordStatus.showSituation(viewingWrongNote
-          ? PetStatusPanel.Situation.WRONG_NOTE : PetStatusPanel.Situation.HISTORY);
-      recordStatus.setVisible(true);
+      displayRecordPet(pet, overall);
     } catch (IOException | RuntimeException unavailable) {
       recordStatus.setVisible(false);
       System.getLogger(AppController.class.getName()).log(System.Logger.Level.WARNING,
           "캐릭터 사이드바를 불러오지 못했습니다: " + unavailable.getMessage());
     }
+  }
+
+  private void displayRecordPet(Pet pet, StatisticsService.Statistics overall) {
+    recordStatus.setVisible(pet != null);
+    if (pet == null) return;
+    recordStatus.showPet(pet.getName(), pet.getSpriteKey(), pet.getLevel(), pet.getXpInLevel(),
+        Pet.XP_PER_LEVEL, pet.getStats().getStrength(), pet.getStats().getIntelligence(),
+        pet.getStats().getFocus(), pet.getStats().getWisdom());
+    recordStatus.showSummary(overall.getAccuracy(), overall.getTotalAttempts());
+    recordStatus.showSituation(viewingWrongNote
+        ? PetStatusPanel.Situation.WRONG_NOTE : PetStatusPanel.Situation.HISTORY);
   }
 
   private static String reviewReason(ReviewPreparationService.Reason reason) {
@@ -705,8 +824,54 @@ public final class AppController {
   }
 
   private Pet currentPet() throws IOException {
-    return pets.findPetByUserId(currentUser.getUserId()).orElseThrow(
+    return petFor(currentUser.getUserId());
+  }
+
+  private Pet petFor(String userId) throws IOException {
+    return pets.findPetByUserId(userId).orElseThrow(
         () -> new IllegalStateException("캐릭터를 먼저 생성해 주세요."));
+  }
+
+  private <T> void loadScreen(String target, Query<T> query, Consumer<T> display) {
+    queryTarget = target;
+    queryMessage.setText("불러오는 중입니다.");
+    queryRetry.setVisible(false);
+    screens.show(ScreenManager.LOADING);
+    long version = queryVersion;
+    String userId = currentUser == null ? null : currentUser.getUserId();
+    screenQuery = new SwingWorker<T, Void>() {
+      @Override
+      protected T doInBackground() throws IOException {
+        return query.load();
+      }
+
+      @Override
+      protected void done() {
+        if (isCancelled() || version != queryVersion
+            || !Objects.equals(userId, currentUser == null ? null : currentUser.getUserId())) return;
+        screenQuery = null;
+        try {
+          display.accept(get());
+        } catch (CancellationException ignored) {
+          return;
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+        } catch (ExecutionException | RuntimeException e) {
+          Throwable cause = e instanceof ExecutionException ? e.getCause() : e;
+          queryMessage.setText("불러오지 못했습니다: " + cause.getMessage());
+          retryQuery = () -> loadScreen(target, query, display);
+          queryRetry.setVisible(true);
+          queryRetry.getParent().revalidate();
+          queryRetry.getParent().repaint();
+        }
+      }
+    };
+    screenQuery.execute();
+  }
+
+  @FunctionalInterface
+  private interface Query<T> {
+    T load() throws IOException;
   }
 
   private void ready() throws IOException {
