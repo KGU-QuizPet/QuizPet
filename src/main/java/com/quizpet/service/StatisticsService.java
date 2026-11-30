@@ -26,7 +26,12 @@ public class StatisticsService {
 
   /** 전체 집계는 문제 데이터 조회 없이 모든 제출 기록을 포함합니다. */
   public Statistics getOverallStatistics(String userId) throws IOException {
-    return summarize(null, recordService.getRecords(userId));
+    return summarize(recordService.getRecords(userId));
+  }
+
+  /** 이미 조회한 사용자별 기록을 전체 집계합니다. 파일을 다시 읽지 않습니다. */
+  public Statistics summarize(List<LearningRecord> records) {
+    return summarize(null, records);
   }
 
   public Statistics getCategoryStatistics(String userId, String categoryId) throws IOException {
@@ -34,8 +39,14 @@ public class StatisticsService {
       throw new IllegalArgumentException("categoryId는 필수입니다.");
     }
     Category category = Category.valueOf(categoryId);
+    return summarizeCategory(category, recordService.getRecords(userId));
+  }
+
+  /** 이미 조회한 사용자별 기록을 분야별 집계합니다. 누락 문제 정책은 기존 조회와 같습니다. */
+  public Statistics summarizeCategory(Category category, List<LearningRecord> records) {
+    Objects.requireNonNull(category, "category는 필수입니다.");
     List<LearningRecord> selected = new ArrayList<>();
-    for (LearningRecord record : recordService.getRecords(userId)) {
+    for (LearningRecord record : records) {
       Optional<Category> found = Objects.requireNonNull(categoryLookup.apply(record.getQuestionId()),
           "categoryLookup은 null 대신 Optional.empty()를 반환해야 합니다.");
       // 임시 정책: 명세에 없는 누락 문제 처리 방식은 주말 BE2 통합 시 최종 협의합니다.
