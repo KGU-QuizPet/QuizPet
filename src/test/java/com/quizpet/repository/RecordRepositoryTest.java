@@ -124,7 +124,10 @@ public class RecordRepositoryTest {
     repository.save(record("R1", "U1", "Q1", "S1", "O", true, 10));
     byte[] before = Files.readAllBytes(file);
     // 기존 파일은 읽을 수 있는 상태에서, 잘못된 서로게이트로 임시 파일 쓰기를 실패시킵니다.
-    expectIo(() -> repository.save(record("R2", "U1", "Q2", "S1", "\uD800", true, 10)), file);
+    IOException error = expectIo(
+        () -> repository.save(record("R2", "U1", "Q2", "S1", "\uD800", true, 10)), file);
+    assert error.getMessage().equals(file + ": 파일을 저장할 수 없습니다.");
+    assert error.getCause() instanceof java.nio.charset.CharacterCodingException;
     assert Arrays.equals(before, Files.readAllBytes(file));
     assert repository.findAll().size() == 1;
     try (var files = Files.list(file.getParent())) {

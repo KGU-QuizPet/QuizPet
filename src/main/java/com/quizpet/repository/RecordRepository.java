@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -115,7 +114,7 @@ public class RecordRepository {
         lines.add(format(saved));
       }
       lines.add(newLine);
-      writeSafely(lines);
+      SaveFile.writeLines(path, lines);
     }
   }
 
@@ -153,27 +152,6 @@ public class RecordRepository {
     if (value == null || value.isBlank() || value.contains("|")
         || value.matches("(?s).*\\R.*")) {
       throw new IllegalArgumentException(field + "는 필수이며 구분자나 줄바꿈을 포함할 수 없습니다.");
-    }
-  }
-
-  private void writeSafely(List<String> lines) throws IOException {
-    Path temp = null;
-    try {
-      Path target = path.toAbsolutePath();
-      Files.createDirectories(target.getParent());
-      temp = Files.createTempFile(target.getParent(), "record-", ".tmp");
-      // writeString은 잘못된 유니코드 문자열의 UTF-8 변환 실패도 예외로 전달합니다.
-      Files.writeString(temp, String.join("\n", lines) + "\n", StandardCharsets.UTF_8);
-      Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-    } catch (IOException e) {
-      if (temp != null) {
-        try {
-          Files.deleteIfExists(temp);
-        } catch (IOException cleanupError) {
-          e.addSuppressed(cleanupError);
-        }
-      }
-      throw new IOException(path + ": 파일을 저장할 수 없습니다.", e);
     }
   }
 }

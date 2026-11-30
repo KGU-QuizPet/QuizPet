@@ -15,12 +15,11 @@ import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.RenderingHints;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -50,6 +49,10 @@ public final class BossBattlePanel extends JPanel {
   private static final int NORMAL_TURN_DELAY_MS = 1000;
   private static final int FAST_TURN_DELAY_MS = 500;
   private static final int EFFECT_TICK_MS = 30;
+  private static final Map<String, Optional<Image>> IMAGES = new HashMap<>();
+  private static final Map<IconKey, Optional<ImageIcon>> ICONS = new HashMap<>();
+
+  private record IconKey(String path, int width, int height) { }
 
   private static final Color PET_HP_HEALTHY = new Color(0x2BB673);
   private static final Color BOSS_HP_HEALTHY = new Color(0xE05A63);
@@ -436,23 +439,26 @@ public final class BossBattlePanel extends JPanel {
   }
 
   private static Image load(String path) {
-    java.net.URL url = BossBattlePanel.class.getClassLoader().getResource(path);
-    if (url != null) return new ImageIcon(url).getImage();
-    Path file = Path.of("src", "main", "resources").resolve(path);
-    if (!Files.isRegularFile(file)) return null;
-    try {
-      return ImageIO.read(file.toFile());
-    } catch (IOException e) {
-      return null;
-    }
+    return IMAGES.computeIfAbsent(path, key -> {
+      java.net.URL resource = UiStyle.resource("/" + key);
+      if (resource == null) return Optional.empty();
+      try {
+        return Optional.ofNullable(ImageIO.read(resource));
+      } catch (IOException e) {
+        return Optional.empty();
+      }
+    }).orElse(null);
   }
 
   private static ImageIcon icon(String path, int width, int height) {
-    Image image = load(path);
-    if (image == null) return null;
-    double scale = Math.min(width / (double) image.getWidth(null), height / (double) image.getHeight(null));
-    return new ImageIcon(image.getScaledInstance((int) (image.getWidth(null) * scale),
-        (int) (image.getHeight(null) * scale), Image.SCALE_SMOOTH));
+    return ICONS.computeIfAbsent(new IconKey(path, width, height), key -> {
+      Image image = load(key.path());
+      if (image == null) return Optional.empty();
+      double scale = Math.min(key.width() / (double) image.getWidth(null),
+          key.height() / (double) image.getHeight(null));
+      return Optional.of(new ImageIcon(image.getScaledInstance((int) (image.getWidth(null) * scale),
+          (int) (image.getHeight(null) * scale), Image.SCALE_SMOOTH)));
+    }).orElse(null);
   }
 
   // 부드러운 감소 애니메이션이 적용된 둥근 HP 바.
