@@ -104,9 +104,7 @@ public final class CategoryPanelDesignTest {
       assert find(learning, JLabel.class).stream().anyMatch(label -> label.getText().equals(expectedTitle));
       app.showCategories();
       assert panel.isVisible() && panel.getSelectedCategoryId() == null;
-      find(panel, JButton.class).stream().filter(button -> button.getText().equals("홈으로"))
-          .findFirst().orElseThrow().doClick();
-      assert find(app.getView(), HomePanel.class).get(0).isVisible();
+      assert find(panel, JButton.class).stream().noneMatch(button -> "홈으로".equals(button.getText()));
     } finally {
       try (var paths = Files.walk(save)) {
         for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(path);

@@ -4,7 +4,6 @@ import java.awt.Component;
 import java.awt.Container;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.concurrent.atomic.AtomicInteger;
 import main.java.com.quizpet.model.PetStats;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -135,18 +134,11 @@ public final class BossBattlePanelTest {
         assert overlay.isVisible() : "패배 시에도 결과 카드를 표시해야 합니다.";
         assert ((JLabel) field(panel, "resultTitle")).getText().equals("패배");
         assert ((JLabel) field(panel, "resultHp")).getText().equals("0");
-        AtomicInteger resultExits = new AtomicInteger();
-        panel.setOnExit(resultExits::incrementAndGet);
         ((JButton) field(panel, "resultExit")).doClick();
         assert selection.isVisible();
-        assert resultExits.get() == 0 : "보스 목록 이동은 홈 이동과 구분합니다.";
         assert !effectTimer.isRunning() && !timer.isRunning();
-
-        AtomicInteger exits = new AtomicInteger();
-        panel.setOnExit(exits::incrementAndGet);
         panel.showBattle(pet);
-        button(selection, "홈으로").doClick();
-        assert exits.get() == 1;
+        assert button(selection, "홈으로") == null : "홈 이동은 상단 바를 사용합니다.";
       } catch (Exception error) {
         throw new AssertionError(error);
       }

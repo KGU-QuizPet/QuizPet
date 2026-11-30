@@ -104,9 +104,7 @@ public class QuizResultPanel extends JPanel {
 
     private final GameButton historyButton = new GameButton("학습 기록 보기", Variant.GHOST, 52);
     private final GameButton retryButton = new GameButton("같은 분야 다시", Variant.GHOST, 52);
-    private final GameButton mainButton = new GameButton("메인으로", Variant.PRIMARY, 60);
 
-    private Runnable onGoMain = () -> { };
     private Runnable onGoHistory = () -> { };
     private Runnable onRetry = () -> { };
 
@@ -122,7 +120,6 @@ public class QuizResultPanel extends JPanel {
         add(center, BorderLayout.CENTER);
         add(buildButtons(), BorderLayout.SOUTH);
 
-        mainButton.addActionListener(e -> onGoMain.run());
         historyButton.addActionListener(e -> onGoHistory.run());
         retryButton.addActionListener(e -> onRetry.run());
         retryButton.setVisible(false);
@@ -245,7 +242,6 @@ public class QuizResultPanel extends JPanel {
         GridBagConstraints gap = new GridBagConstraints();
         gap.insets = new Insets(0, 14, 0, 0);
         right.add(retryButton, gap);
-        right.add(mainButton, gap);
         JPanel bar = clear(new BorderLayout());
         bar.add(left, BorderLayout.WEST);
         bar.add(right, BorderLayout.EAST);
@@ -364,10 +360,6 @@ public class QuizResultPanel extends JPanel {
 
     public StatComparisonPanel getStatComparison() {
         return statComparison;
-    }
-
-    public void setOnGoMain(Runnable action) {
-        this.onGoMain = (action != null) ? action : () -> { };
     }
 
     public void setOnGoHistory(Runnable action) {

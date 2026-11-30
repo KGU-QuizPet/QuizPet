@@ -89,7 +89,7 @@ public final class BossBattlePanel extends JPanel {
   private final JLabel resultPet = new SpriteLabel("내 펫");
   private final JLabel resultBoss = new SpriteLabel("보스");
   private final GameButton resultRetry = new GameButton("다시 도전", UiStyle.BRAND, Color.WHITE, new Color(0xE07600));
-  private final GameButton resultExit = new GameButton("홈으로", Color.WHITE, UiStyle.TEXT, UiStyle.BACKGROUND);
+  private final GameButton resultExit = new GameButton("보스 목록", Color.WHITE, UiStyle.TEXT, UiStyle.BACKGROUND);
   private final ResultOverlay resultOverlay = new ResultOverlay();
   private final Timer timer = new Timer(NORMAL_TURN_DELAY_MS, event -> nextTurn());
   private final Timer effectTimer = new Timer(EFFECT_TICK_MS, event -> tickEffects());
@@ -120,11 +120,8 @@ public final class BossBattlePanel extends JPanel {
     speedToggle.addActionListener(event -> toggleSpeed());
     exit.addActionListener(event -> showBossSelection());
     resultRetry.addActionListener(event -> startBattle());
-    resultExit.setText("보스 목록");
     resultExit.addActionListener(event -> showBossSelection());
   }
-
-  public void setOnExit(Runnable action) { selection.setOnExit(Objects.requireNonNull(action, "onExit는 필수입니다.")); }
 
   @Override public boolean isOptimizedDrawingEnabled() { return false; }
 

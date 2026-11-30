@@ -53,7 +53,6 @@ final class RecordHistoryPanel extends JPanel {
     private final GameButton wrongNoteButton = new GameButton("오답노트", Variant.GHOST, 52);
     private List<HistoryView.RecordRow> recordRows = List.of();
 
-    private Runnable onGoMain = () -> { };
     private Consumer<String> onCategoryChanged = id -> { };
     private Consumer<String> onOpenWrongNote = id -> { };
 
@@ -111,10 +110,8 @@ final class RecordHistoryPanel extends JPanel {
         center.add(columns, BorderLayout.CENTER);
         page.add(fitScroll(center), BorderLayout.CENTER);
 
-        GameButton mainButton = new GameButton("메인으로", Variant.GHOST, 52);
-        mainButton.addActionListener(e -> onGoMain.run());
         wrongNoteButton.addActionListener(e -> onOpenWrongNote.accept(recordSegment.selectedId()));
-        page.add(buttonBar(null, mainButton, wrongNoteButton), BorderLayout.SOUTH);
+        page.add(buttonBar(null, null, wrongNoteButton), BorderLayout.SOUTH);
         return page;
     }
 
@@ -240,10 +237,6 @@ final class RecordHistoryPanel extends JPanel {
     void setWrongNoteEnabled(boolean enabled) {
         wrongNoteButton.setEnabled(enabled);
         wrongNoteButton.setToolTipText(enabled ? null : "오답노트는 추후 지원 예정입니다.");
-    }
-
-    void setOnGoMain(Runnable action) {
-        this.onGoMain = (action != null) ? action : () -> { };
     }
 
     void setOnCategoryChanged(Consumer<String> action) {
