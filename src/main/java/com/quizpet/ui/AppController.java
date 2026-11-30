@@ -285,7 +285,6 @@ public final class AppController {
     home.setOnHistory(() -> run(() -> requestHistory(null)));
     home.setOnCategory(id -> run(() -> selectCategory(id)));
     home.setOnWrongNote(() -> run(() -> showWrongNote(null, true)));
-    bossBattle.setOnExit(() -> run(this::requestHome));
     categories.setOnSelect(id -> run(() -> selectCategory(id)));
     cards.setOnQuiz(() -> run(this::startQuiz));
     cards.setOnBack(this::backFromLearning);
@@ -293,12 +292,10 @@ public final class AppController {
     quiz.setOnEnd(() -> run(this::endQuiz));
     feedback.setOnNext(() -> run(this::nextQuestion));
     feedback.setOnViewCard(() -> run(this::showFeedbackCard));
-    result.setOnGoMain(() -> run(this::requestHome));
     result.setOnGoHistory(() -> run(() -> {
       if (session != null && session.isReview()) showWrongNote(reviewCategoryId, reviewNeedsReviewOnly);
       else requestHistory(null);
     }));
-    history.setOnGoMain(() -> run(this::requestHome));
     history.setOnCategoryChanged(id -> run(() -> requestHistory(id)));
     history.setWrongNoteEnabled(true);
     history.setReviewEnabled(true);

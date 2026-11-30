@@ -55,7 +55,6 @@ final class WrongNotePanel extends JPanel {
     private List<WrongNoteView.WrongItem> wrongItems = List.of();
 
     private boolean updatingFilters;
-    private Runnable onGoMain = () -> { };
     private Consumer<String> onWrongNoteCategoryChanged = id -> { };
     private Consumer<List<String>> onReview = ids -> { };
 
@@ -212,16 +211,14 @@ final class WrongNotePanel extends JPanel {
         page.add(sections, BorderLayout.CENTER);
 
         GameButton backButton = new GameButton("이전", Variant.GHOST, 52);
-        GameButton mainButton = new GameButton("메인으로", Variant.GHOST, 52);
         backButton.addActionListener(e -> onWrongBack.run());
-        mainButton.addActionListener(e -> onGoMain.run());
         reviewButton.addActionListener(e -> {
             List<String> ids = checkedQuestionIds();
             if (!ids.isEmpty()) {
                 onReview.accept(ids);
             }
         });
-        page.add(buttonBar(backButton, mainButton, reviewButton), BorderLayout.SOUTH);
+        page.add(buttonBar(backButton, null, reviewButton), BorderLayout.SOUTH);
         return page;
     }
 
@@ -361,10 +358,6 @@ final class WrongNotePanel extends JPanel {
         updateReviewButton();
         revalidate();
         repaint();
-    }
-
-    void setOnGoMain(Runnable action) {
-        this.onGoMain = (action != null) ? action : () -> { };
     }
 
     void setOnWrongNoteCategoryChanged(Consumer<String> action) {

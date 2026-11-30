@@ -183,11 +183,6 @@ public class HistoryPanel extends JPanel {
         pages.show(this, CARD_RECORD);
     }
 
-    public void setOnGoMain(Runnable action) {
-        records.setOnGoMain(action);
-        wrongNotes.setOnGoMain(action);
-    }
-
     public void setReviewAvailability(Map<String, String> unavailableReasons) {
         wrongNotes.setReviewAvailability(unavailableReasons);
     }

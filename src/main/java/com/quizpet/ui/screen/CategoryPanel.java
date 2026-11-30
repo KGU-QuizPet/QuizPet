@@ -1,7 +1,6 @@
 package main.java.com.quizpet.ui.screen;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.GridLayout;
 import java.awt.Dimension;
 import java.awt.Rectangle;
@@ -17,7 +16,6 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import main.java.com.quizpet.ui.component.CategoryCard;
-import main.java.com.quizpet.ui.component.ImageButton;
 import main.java.com.quizpet.model.Category;
 import main.java.com.quizpet.ui.ScreenManager;
 import main.java.com.quizpet.ui.UiStyle;
@@ -56,17 +54,10 @@ public class CategoryPanel extends JPanel {
     scroll.getViewport().setBackground(UiStyle.BACKGROUND);
     scroll.getVerticalScrollBar().setUnitIncrement(16);
     add(scroll, BorderLayout.CENTER);
-    JPanel footer = new JPanel(new BorderLayout(0, 10));
-    footer.setOpaque(false);
     selectionLabel.setHorizontalAlignment(JLabel.LEFT);
     selectionLabel.setFont(UiStyle.BODY_FONT);
     selectionLabel.setForeground(UiStyle.MUTED);
-    footer.add(selectionLabel, BorderLayout.CENTER);
-    JButton back = new ImageButton("홈으로");
-    back.setBackground(Color.WHITE);
-    back.addActionListener(e -> screens.show(ScreenManager.HOME));
-    footer.add(back, BorderLayout.EAST);
-    add(footer, BorderLayout.SOUTH);
+    add(selectionLabel, BorderLayout.SOUTH);
   }
 
   public void showCategories(List<Category> categories) {

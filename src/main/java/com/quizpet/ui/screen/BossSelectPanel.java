@@ -36,7 +36,6 @@ public final class BossSelectPanel extends JPanel {
   private final PetStatusPanel sidebar = new PetStatusPanel();
   private final JPanel grid = new JPanel(new GridLayout(1, 4, 18, 18));
   private final BossCard[] cards = new BossCard[BattleService.BOSSES.size()];
-  private Runnable onExit = () -> { };
   private IntConsumer onSelect = index -> { };
 
   public BossSelectPanel() {
@@ -51,14 +50,7 @@ public final class BossSelectPanel extends JPanel {
     JLabel title = UiStyle.label("보스 결투", UiStyle.TITLE_FONT);
     title.setForeground(UiStyle.TEXT);
     title.setHorizontalAlignment(SwingConstants.LEFT);
-    JPanel titleRow = new JPanel(new BorderLayout());
-    titleRow.setOpaque(false);
-    titleRow.add(title, BorderLayout.CENTER);
-    JButton home = new GameButton("홈으로", Color.WHITE, UiStyle.TEXT, UiStyle.SUNKEN);
-    home.setPreferredSize(new Dimension(96, 40));
-    home.addActionListener(event -> onExit.run());
-    titleRow.add(home, BorderLayout.EAST);
-    header.add(titleRow, BorderLayout.NORTH);
+    header.add(title, BorderLayout.NORTH);
     JLabel hint = UiStyle.label("도전할 보스를 골라 주세요. 내 펫이 먼저 공격해요.", UiStyle.BODY_FONT);
     hint.setForeground(UiStyle.MUTED);
     hint.setHorizontalAlignment(SwingConstants.LEFT);
@@ -72,8 +64,6 @@ public final class BossSelectPanel extends JPanel {
     body.add(grid, BorderLayout.CENTER);
     add(body, BorderLayout.CENTER);
   }
-
-  public void setOnExit(Runnable action) { onExit = java.util.Objects.requireNonNull(action); }
 
   public void setOnSelect(IntConsumer action) { onSelect = java.util.Objects.requireNonNull(action); }
 

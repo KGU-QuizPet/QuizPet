@@ -23,8 +23,7 @@ public final class BossSelectPanelTest {
         BossSelectPanel panel = new BossSelectPanel();
         AtomicInteger selected = new AtomicInteger(-1);
         panel.setOnSelect(selected::set);
-        List<JButton> buttons = buttons(panel).stream()
-            .filter(b -> !b.getText().equals("홈으로")).toList();
+        List<JButton> buttons = buttons(panel);
         assert buttons.size() == 4;
         for (int level : new int[] {1, 2, 3, 4, 5, 7, 8}) {
           panel.showPet(new Pet("P1", "U1", "말랑이", PetAppearance.DUCK,
