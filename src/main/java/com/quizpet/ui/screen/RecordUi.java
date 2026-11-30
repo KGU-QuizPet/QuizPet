@@ -5,7 +5,6 @@ import main.java.com.quizpet.ui.UiStyle;
 
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
-import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -46,8 +45,6 @@ final class RecordUi {
     static final Color ERR = UiStyle.WRONG;
     static final Color ERR_DARK = new Color(0xC42B20);
     static final Color ERR_SOFT = UiStyle.WRONG_SOFT;
-    static final Color DISABLED_BG = new Color(0xEFE6D6);
-    static final Color DISABLED_LIP = new Color(0xE1D4BE);
     static final Color DARK_LIP = new Color(0x120E20);
 
     static final Font H1 = new Font(Font.DIALOG, Font.BOLD, 32);
@@ -63,7 +60,6 @@ final class RecordUi {
     static final int GAP = 20;
     static final int SHADOW_Y = 4;
     static final int RADIUS_CARD = 20;
-    static final int RADIUS_BUTTON = 14;
 
     private RecordUi() {
     }
@@ -156,79 +152,6 @@ final class RecordUi {
                 g2.setStroke(new BasicStroke(2f));
                 g2.drawRoundRect(1, 1, w - 2, h - 2, radius, radius);
             }
-            g2.dispose();
-        }
-    }
-
-    enum Variant { PRIMARY, DARK, GHOST }
-
-    static final class GameButton extends JButton {
-        private final Variant variant;
-        private final int height;
-
-        GameButton(String text, Variant variant, int height) {
-            super(text);
-            this.variant = variant;
-            this.height = height;
-            setFont(height >= 56 ? BODY_BOLD.deriveFont(17f) : BODY_BOLD);
-            setContentAreaFilled(false);
-            setBorderPainted(false);
-            setFocusPainted(false);
-            setOpaque(false);
-        }
-
-        @Override
-        public Dimension getPreferredSize() {
-            FontMetrics fm = getFontMetrics(getFont());
-            return new Dimension(fm.stringWidth(getText()) + (height >= 56 ? 68 : 48), height);
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            Graphics2D g2 = smooth(g);
-            Color face;
-            Color lip;
-            Color text;
-            boolean enabled = isEnabled();
-            if (!enabled) {
-                face = DISABLED_BG;
-                lip = DISABLED_LIP;
-                text = INK_3;
-            } else if (variant == Variant.PRIMARY) {
-                face = BRAND;
-                lip = BRAND_DARK;
-                text = Color.WHITE;
-            } else if (variant == Variant.DARK) {
-                face = INK;
-                lip = DARK_LIP;
-                text = Color.WHITE;
-            } else {
-                face = SURFACE;
-                lip = SHADOW;
-                text = INK;
-            }
-            if (enabled && getModel().isRollover() && !getModel().isPressed()) {
-                face = variant == Variant.GHOST ? new Color(0xFFFAF2) : face.brighter();
-            }
-            int w = getWidth() - 1;
-            int h = getHeight() - 1 - SHADOW_Y;
-            int lipHeight = enabled && getModel().isPressed() ? 1 : SHADOW_Y;
-            int top = SHADOW_Y - lipHeight;
-            g2.setColor(lip);
-            g2.fillRoundRect(0, SHADOW_Y, w, h, RADIUS_BUTTON, RADIUS_BUTTON);
-            g2.setColor(face);
-            g2.fillRoundRect(0, top, w, h, RADIUS_BUTTON, RADIUS_BUTTON);
-            if (variant == Variant.GHOST && enabled) {
-                g2.setColor(LINE);
-                g2.setStroke(new BasicStroke(2f));
-                g2.drawRoundRect(1, top + 1, w - 2, h - 2, RADIUS_BUTTON, RADIUS_BUTTON);
-            }
-            g2.setColor(text);
-            g2.setFont(getFont());
-            FontMetrics fm = g2.getFontMetrics();
-            int x = (getWidth() - fm.stringWidth(getText())) / 2;
-            int y = top + (h - fm.getHeight()) / 2 + fm.getAscent();
-            g2.drawString(getText(), x, y);
             g2.dispose();
         }
     }
@@ -403,6 +326,11 @@ final class RecordUi {
                 g2.fillRoundRect(0, 2, getWidth() - 1, getHeight() - 3, 9, 9);
                 g2.setColor(SURFACE);
                 g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 3, 9, 9);
+            }
+            if (isEnabled() && hasFocus()) {
+                g2.setColor(INK);
+                g2.setStroke(new BasicStroke(2f));
+                g2.drawRoundRect(3, 3, getWidth() - 7, getHeight() - 9, 7, 7);
             }
             g2.dispose();
             setForeground(isSelected() ? INK : INK_2);

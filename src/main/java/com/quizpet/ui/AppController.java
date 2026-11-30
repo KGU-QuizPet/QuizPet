@@ -707,7 +707,7 @@ public final class AppController {
                 "문제 정보 없음: " + record.getQuestionId(), record.getSelectedAnswer(),
                 record.isCorrect(), record.getEarnedXp())
             : HistoryView.RecordRow.of(question, record));
-        if (rows.size() == 20)
+        if (rows.size() == HistoryPanel.RECENT_LIMIT)
           break;
       }
     }

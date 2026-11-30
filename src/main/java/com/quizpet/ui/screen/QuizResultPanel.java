@@ -5,6 +5,8 @@ import main.java.com.quizpet.model.LearningRecord;
 import main.java.com.quizpet.model.Question;
 import main.java.com.quizpet.model.QuizResult;
 import main.java.com.quizpet.ui.component.StatComparisonPanel;
+import main.java.com.quizpet.ui.component.GameButton;
+import main.java.com.quizpet.ui.component.GameButton.Variant;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
