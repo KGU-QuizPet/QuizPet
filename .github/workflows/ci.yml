@@ -36,5 +36,20 @@ jobs:
           sources=()
           while IFS= read -r -d '' source; do
             sources+=("$source")
-          done < <(find src/main/java -name '*.java' -print0)
+          done < <(find src/main/java src/test/java -name '*.java' -print0)
           javac --release 17 -encoding UTF-8 -d build/classes "${sources[@]}"
+
+      - name: Run headless tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          while IFS= read -r -d '' file; do
+            package=$(sed -n 's/^package \(.*\);/\1/p' "$file")
+            test_class="$package.$(basename "$file" .java)"
+            echo "Running $test_class"
+            java -ea -Djava.awt.headless=true -cp "build/classes:src/main/resources" "$test_class"
+            count=$((count + 1))
+          done < <(find src/test/java -name '*Test.java' -print0)
+          test "$count" -gt 0
+          echo "Passed $count tests"

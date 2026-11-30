@@ -390,7 +390,7 @@ done < <(find src/test/java -name '*Test.java' -print0)
 
 ### 자동 빌드 검사
 
-[Java CI](.github/workflows/ci.yml)는 모든 push와 Pull Request에서 JDK 17로 `src/main/java`의 전체 Java 소스를 UTF-8로 컴파일합니다. 컴파일 오류와 Java 17에서 지원하지 않는 API·문법 사용을 검사하며, Swing 화면 실행과 동작 테스트는 포함하지 않습니다.
+[Java CI](.github/workflows/ci.yml)는 모든 push와 Pull Request에서 JDK 17로 `src/main/java`와 `src/test/java`의 전체 Java 소스를 UTF-8로 컴파일합니다. 이후 모든 `*Test.java`의 `main()`을 `-ea -Djava.awt.headless=true` 옵션으로 실행하며, 테스트가 실패하면 CI도 실패합니다. 실제 Swing 창의 표시와 사용자 조작은 검사하지 않습니다.
 
 ## 팀원별 역할 분담
 
