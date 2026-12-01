@@ -24,6 +24,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
+import main.java.com.quizpet.audio.MusicTrack;
 import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
@@ -93,6 +95,7 @@ public final class BossBattlePanel extends JPanel {
   private final ResultOverlay resultOverlay = new ResultOverlay();
   private final Timer timer = new Timer(NORMAL_TURN_DELAY_MS, event -> nextTurn());
   private final Timer effectTimer = new Timer(EFFECT_TICK_MS, event -> tickEffects());
+  private Consumer<MusicTrack> onMusic = track -> { };
   private BattleSession battle;
   private Pet currentPet;
   private PetMood currentPetMood = PetMood.IDLE;
@@ -125,6 +128,10 @@ public final class BossBattlePanel extends JPanel {
 
   @Override public boolean isOptimizedDrawingEnabled() { return false; }
 
+  public void setOnMusic(Consumer<MusicTrack> action) {
+    onMusic = Objects.requireNonNull(action);
+  }
+
   public void showBattle(Pet pet) {
     stopBattle();
     battle = null;
@@ -143,6 +150,7 @@ public final class BossBattlePanel extends JPanel {
     resultOverlay.setVisible(false);
     selection.showPet(currentPet, clearedBosses());
     viewLayout.show(views, "selection");
+    onMusic.accept(MusicTrack.BOSS_SELECT);
   }
 
   private void selectBoss(int index) {
@@ -285,6 +293,7 @@ public final class BossBattlePanel extends JPanel {
     if (battle != null) updatePreview();
     battle = service.createBattle(currentPet, selectedBossIndex);
     battle.start();
+    onMusic.accept(MusicTrack.BATTLE);
     arena.resetEffects();
     setBossImageState("idle");
     setPetMood(PetMood.IDLE);
@@ -333,6 +342,7 @@ public final class BossBattlePanel extends JPanel {
 
   private void showResult() {
     boolean won = battle.getState() == BattleSession.State.WON;
+    onMusic.accept(won ? MusicTrack.VICTORY : MusicTrack.DEFEAT);
     if (won) clearedBosses().add(selectedBossIndex);
     resultTitle.setText(won ? "승리!" : "패배");
     resultTitle.setBackground(won ? UiStyle.CORRECT : UiStyle.TEXT);

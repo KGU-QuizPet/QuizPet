@@ -17,6 +17,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.SwingWorker;
+import main.java.com.quizpet.audio.MusicTrack;
 import main.java.com.quizpet.model.Category;
 import main.java.com.quizpet.model.LearningContent;
 import main.java.com.quizpet.model.LearningRecord;
@@ -37,6 +38,8 @@ import main.java.com.quizpet.ui.screen.HistoryPanel.HistoryView;
 // 화면의 사용자·분야·세션 상태와 서비스 호출을 연결.
 public final class AppController {
   private final ScreenManager screens = new ScreenManager();
+  private Consumer<MusicTrack> onMusic = track -> { };
+  private MusicTrack currentMusic = MusicTrack.MENU;
   private final UserService users;
   private final PetService pets;
   private final ProfileService profiles;
@@ -112,6 +115,17 @@ public final class AppController {
     showStart();
   }
 
+  public void setOnMusic(Consumer<MusicTrack> action) {
+    onMusic = Objects.requireNonNull(action);
+    onMusic.accept(currentMusic);
+  }
+
+  private void updateMusic(MusicTrack track) {
+    if (track == null || track == currentMusic) return;
+    currentMusic = track;
+    onMusic.accept(track);
+  }
+
   public JPanel getView() {
     return screens.getContainer();
   }
@@ -146,7 +160,9 @@ public final class AppController {
       });
       selectCurrentTab();
     });
+    bossBattle.setOnMusic(this::updateMusic);
     screens.setOnShow(name -> {
+      updateMusic(MusicTrack.forScreen(name));
       queryVersion++;
       if (screenQuery != null) {
         screenQuery.cancel(true);

@@ -1,6 +1,8 @@
 package main.java.com.quizpet.ui.screen;
 
 import java.awt.Component;
+import java.util.ArrayList;
+import main.java.com.quizpet.audio.MusicTrack;
 import java.awt.Container;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -21,6 +23,8 @@ public final class BossBattlePanelTest {
     SwingUtilities.invokeAndWait(() -> {
       try {
         BossBattlePanel panel = new BossBattlePanel();
+        var music = new ArrayList<MusicTrack>();
+        panel.setOnMusic(music::add);
         Method stars = BossBattlePanel.class.getDeclaredMethod("difficultyStars", int.class);
         stars.setAccessible(true);
         for (int i = 0; i < BattleService.BOSSES.size(); i++) {
@@ -29,16 +33,19 @@ public final class BossBattlePanelTest {
         }
         Pet pet = new Pet("P1", "U1", "화면펫", PetAppearance.TURTLE);
         panel.showBattle(pet);
+        assert music.get(music.size() - 1) == MusicTrack.BOSS_SELECT;
 
         assert field(panel, "battle") == null : "입장 시에는 보스 선택 화면을 표시합니다.";
         BossSelectPanel selection = (BossSelectPanel) field(panel, "selection");
         assert selection.isVisible();
+        assert music.get(music.size() - 1) == MusicTrack.BOSS_SELECT;
         Method select = BossBattlePanel.class.getDeclaredMethod("selectBoss", int.class);
         select.setAccessible(true);
         select.invoke(panel, 3);
         assert field(panel, "battle") == null : "레벨이 부족한 보스로 전투를 시작할 수 없습니다.";
         select.invoke(panel, 0);
         assert !selection.isVisible();
+        assert music.get(music.size() - 1) == MusicTrack.BATTLE;
         JLabel petImage = (JLabel) field(panel, "petImage");
         assert petImage.getIcon() != null : "선택한 펫 외형 이미지가 로드되어야 합니다.";
         JLabel bossBadge = (JLabel) field(panel, "bossBadge");
@@ -92,6 +99,7 @@ public final class BossBattlePanelTest {
         while (battle.isRunning())
           nextTurn.invoke(panel);
         assert !timer.isRunning();
+        assert music.get(music.size() - 1) == MusicTrack.VICTORY;
         assert field(panel, "currentPetMood") == PetMood.HAPPY : "전투 승리 시 HAPPY 표정이어야 합니다.";
         assert "재도전".equals(start.getText());
         assert !start.isEnabled() : "오버레이 뒤의 버튼은 비활성화해야 합니다.";
@@ -102,6 +110,7 @@ public final class BossBattlePanelTest {
         assert !turn.getText().contains("WON") && !turn.getText().contains("LOST") : "턴 상태는 한글로 표시되어야 합니다.";
 
         ((JButton) field(panel, "resultRetry")).doClick();
+        assert music.get(music.size() - 1) == MusicTrack.BATTLE;
         assert !overlay.isVisible() : "재도전 시 결과 카드를 닫아야 합니다.";
         assert field(panel, "currentPetMood") == PetMood.IDLE : "재도전 시작 시 펫 표정은 IDLE로 초기화되어야 합니다.";
         assert (int) field(panel, "selectedBossIndex") == 0 : "재도전 시 선택한 보스를 유지해야 합니다.";
@@ -120,6 +129,7 @@ public final class BossBattlePanelTest {
         assert !effectTimer.isRunning();
         assert retryBattle.getState() == BattleSession.State.ABANDONED;
         assert selection.isVisible();
+        assert music.get(music.size() - 1) == MusicTrack.BOSS_SELECT;
         assert button(selection, "다시 도전") != null : "클리어한 보스는 다시 도전으로 표시합니다.";
         panel.showBattle(new Pet("P1", "OTHER", "다른펫", PetAppearance.DUCK));
         assert button(selection, "다시 도전") == null : "다른 사용자의 클리어 표시가 섞이면 안 됩니다.";
@@ -131,13 +141,16 @@ public final class BossBattlePanelTest {
         BattleSession lost = (BattleSession) field(panel, "battle");
         while (lost.isRunning()) nextTurn.invoke(panel);
         assert lost.getState() == BattleSession.State.LOST;
+        assert music.get(music.size() - 1) == MusicTrack.DEFEAT;
         assert overlay.isVisible() : "패배 시에도 결과 카드를 표시해야 합니다.";
         assert ((JLabel) field(panel, "resultTitle")).getText().equals("패배");
         assert ((JLabel) field(panel, "resultHp")).getText().equals("0");
         ((JButton) field(panel, "resultExit")).doClick();
         assert selection.isVisible();
+        assert music.get(music.size() - 1) == MusicTrack.BOSS_SELECT;
         assert !effectTimer.isRunning() && !timer.isRunning();
         panel.showBattle(pet);
+        assert music.get(music.size() - 1) == MusicTrack.BOSS_SELECT;
         assert button(selection, "홈으로") == null : "홈 이동은 상단 바를 사용합니다.";
       } catch (Exception error) {
         throw new AssertionError(error);
